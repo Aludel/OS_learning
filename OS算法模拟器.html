@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OSTEP 第一部分 · 算法交互模拟器</title>
+<style>
+  :root{
+    --bg:#0f1623; --panel:#16203200; --card:#1b2538; --ink:#e7eef9; --dim:#8aa0bf;
+    --line:#2a3650; --accent:#4aa3ff; --green:#37c98a; --red:#ff6b6b; --amber:#ffb454;
+    --c0:#4aa3ff;--c1:#37c98a;--c2:#ffb454;--c3:#b48cff;--c4:#ff6b9d;--c5:#46d7d7;--c6:#f4d35e;--c7:#9aa7ff;
+    --mono:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1200px 600px at 70% -10%,#1c2b46 0%,#0f1623 55%);
+       color:var(--ink);font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;}
+  header{padding:18px 22px 6px}
+  h1{font-size:19px;margin:0;font-weight:700;letter-spacing:.3px}
+  .sub{color:var(--dim);font-size:13px;margin-top:4px}
+  .tabs{display:flex;gap:8px;padding:14px 22px 0;flex-wrap:wrap}
+  .tab{padding:9px 16px;border:1px solid var(--line);border-bottom:none;border-radius:10px 10px 0 0;
+       background:#131c2c;color:var(--dim);cursor:pointer;font-size:14px;font-weight:600;transition:.15s}
+  .tab:hover{color:var(--ink)}
+  .tab.active{background:var(--card);color:var(--ink);box-shadow:inset 0 2px 0 var(--accent)}
+  .wrap{margin:0 22px 22px;border:1px solid var(--line);border-radius:0 12px 12px 12px;background:var(--card);padding:16px}
+  .panel{display:none}.panel.active{display:block}
+  .viz{min-height:260px;background:#111a29;border:1px solid var(--line);border-radius:10px;padding:14px;overflow:auto}
+  .row{display:flex;gap:14px;flex-wrap:wrap}
+  .col{flex:1;min-width:280px}
+  .console{margin-top:12px;background:#0c1320;border:1px solid var(--line);border-radius:10px;padding:10px}
+  .log{height:120px;overflow:auto;font-family:var(--mono);font-size:12.5px;line-height:1.55;white-space:pre-wrap}
+  .log .ok{color:var(--green)}.log .err{color:var(--red)}.log .cmd{color:var(--accent)}.log .dim{color:var(--dim)}
+  .cmdline{display:flex;margin-top:8px;gap:8px}
+  .prompt{color:var(--accent);font-family:var(--mono);align-self:center}
+  input.inp{flex:1;background:#0c1320;border:1px solid var(--line);border-radius:8px;color:var(--ink);
+            font-family:var(--mono);font-size:13px;padding:9px 10px;outline:none}
+  input.inp:focus{border-color:var(--accent)}
+  .btns{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+  button.q{background:#1d2a40;color:var(--ink);border:1px solid var(--line);border-radius:8px;
+           padding:7px 12px;font-size:12.5px;cursor:pointer;transition:.15s}
+  button.q:hover{border-color:var(--accent);background:#243450}
+  .help{color:var(--dim);font-size:12.5px;margin-top:10px;line-height:1.7}
+  .help code{background:#0c1320;border:1px solid var(--line);border-radius:5px;padding:1px 6px;color:var(--amber);font-family:var(--mono)}
+  table{border-collapse:collapse;width:100%;font-size:13px;margin-top:8px}
+  th,td{border:1px solid var(--line);padding:6px 9px;text-align:center}
+  th{background:#16203a;color:var(--dim);font-weight:600}
+  .badge{display:inline-block;padding:2px 9px;border-radius:20px;font-size:12px;font-weight:700}
+  .hit{background:rgba(55,201,138,.18);color:var(--green)}
+  .miss{background:rgba(255,107,107,.18);color:var(--red)}
+  .gbar{display:flex;align-items:stretch;height:64px;border-radius:8px;overflow:hidden;background:#0c1320;border:1px solid var(--line)}
+  .gseg{display:flex;align-items:center;justify-content:center;color:#0b1220;font-weight:800;font-size:14px;
+        width:0;transition:width .42s cubic-bezier(.4,1.2,.5,1);white-space:nowrap;overflow:hidden}
+  .axis{display:flex;color:var(--dim);font-family:var(--mono);font-size:11px;margin-top:3px}
+  .slot{display:inline-flex;align-items:center;justify-content:center;width:46px;height:46px;border-radius:9px;
+        margin:3px;border:1.5px solid var(--line);font-family:var(--mono);font-weight:700;font-size:16px;
+        background:#0c1320;transition:.3s;transform:scale(.6);opacity:0}
+  .slot.show{transform:scale(1);opacity:1}
+  .slot.in{border-color:var(--green);background:rgba(55,201,138,.14)}
+  .slot.evict{border-color:var(--red);background:rgba(255,107,107,.18)}
+  .slot.hand{box-shadow:0 0 0 2px var(--amber)}
+  .heap{display:flex;height:54px;border-radius:8px;overflow:hidden;border:1px solid var(--line);background:#0c1320;font-family:var(--mono)}
+  .hblk{display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;color:#0b1220;
+        border-right:1px solid rgba(0,0,0,.25);transition:.3s}
+  .hfree{background:repeating-linear-gradient(45deg,#1a2740,#1a2740 8px,#16203a 8px,#16203a 16px);color:var(--dim)}
+  .bits{font-family:var(--mono);font-size:15px;letter-spacing:1px}
+  .bvpn{color:var(--c0)}.boff{color:var(--c2)}
+  .stepbox{font-family:var(--mono);font-size:13.5px;line-height:1.9;margin-top:6px}
+  .k{color:var(--dim)} .v{color:var(--ink);font-weight:700}
+  .pill{font-size:12px;color:var(--dim);margin-left:8px}
+  .legend{display:flex;gap:12px;flex-wrap:wrap;margin-top:8px;font-size:12px;color:var(--dim)}
+  .dot{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🧪 OSTEP 第一部分 · 算法交互模拟器</h1>
+  <div class="sub">选择模块 → 敲命令 → 看动画。灵感来自 explain-git-with-d3。所有运算在本地完成，无需联网。</div>
+</header>
+
+<div class="tabs">
+  <div class="tab active" data-t="sched">① 进程调度</div>
+  <div class="tab" data-t="page">② 页替换</div>
+  <div class="tab" data-t="trans">③ 地址转换</div>
+  <div class="tab" data-t="alloc">④ 内存分配</div>
+</div>
+
+<!-- ===================== 调度 ===================== -->
+<div class="wrap panel active" id="p-sched">
+  <div class="viz" id="sched-viz"><div class="dim" style="color:#8aa0bf">敲 <code style="color:#ffb454">demo</code> 一键载入示例，或用 <code style="color:#ffb454">add</code> 加任务后 <code style="color:#ffb454">run</code>。</div></div>
+  <div class="btns">
+    <button class="q" data-cmd="demo">▶ 一键演示</button>
+    <button class="q" data-cmd="algo FIFO">FIFO</button>
+    <button class="q" data-cmd="algo SJF">SJF</button>
+    <button class="q" data-cmd="algo STCF">STCF</button>
+    <button class="q" data-cmd="algo RR">RR</button>
+    <button class="q" data-cmd="run">运行</button>
+    <button class="q" data-cmd="reset">重置</button>
+  </div>
+  <div class="console">
+    <div class="log" id="sched-log"></div>
+    <div class="cmdline"><span class="prompt">sched&gt;</span><input class="inp" id="sched-inp" autocomplete="off" placeholder="如: add A 0 8   |   algo STCF   |   run"></div>
+  </div>
+  <div class="help">
+    命令：<code>add &lt;名&gt; &lt;到达&gt; &lt;运行时间&gt;</code> 添加任务 ·
+    <code>algo FIFO|SJF|STCF|RR</code> 选算法 · <code>quantum &lt;n&gt;</code> 设RR时间片 ·
+    <code>run</code> 运行并动画 · <code>list</code> 看任务 · <code>reset</code> 清空 · <code>demo</code> 示例。
+    动画后给出甘特图与<b>周转/响应时间</b>表。
+  </div>
+</div>
+
+<!-- ===================== 页替换 ===================== -->
+<div class="wrap panel" id="p-page">
+  <div class="viz" id="page-viz"><div class="dim" style="color:#8aa0bf">敲 <code style="color:#ffb454">demo</code>，或 <code style="color:#ffb454">refs 0 1 2 0 1 3 0 3 1 2 1</code> 再 <code style="color:#ffb454">run</code>。</div></div>
+  <div class="btns">
+    <button class="q" data-cmd="demo">▶ 一键演示</button>
+    <button class="q" data-cmd="algo FIFO">FIFO</button>
+    <button class="q" data-cmd="algo LRU">LRU</button>
+    <button class="q" data-cmd="algo OPT">OPT</button>
+    <button class="q" data-cmd="algo CLOCK">时钟</button>
+    <button class="q" data-cmd="run">运行</button>
+    <button class="q" data-cmd="reset">重置</button>
+  </div>
+  <div class="console">
+    <div class="log" id="page-log"></div>
+    <div class="cmdline"><span class="prompt">page&gt;</span><input class="inp" id="page-inp" autocomplete="off" placeholder="如: refs 0 1 2 3 0 1 4   |   cache 3   |   algo LRU   |   run"></div>
+  </div>
+  <div class="help">
+    命令：<code>refs &lt;序列&gt;</code> 设访问序列 · <code>cache &lt;n&gt;</code> 缓存大小 ·
+    <code>algo FIFO|LRU|OPT|CLOCK</code> · <code>run</code> 逐步动画 · <code>reset</code> · <code>demo</code>。
+    时钟算法中 <code>*</code> 表示使用位为 1，▲ 是时钟指针。
+  </div>
+</div>
+
+<!-- ===================== 地址转换 ===================== -->
+<div class="wrap panel" id="p-trans">
+  <div class="viz" id="trans-viz"><div class="dim" style="color:#8aa0bf">敲 <code style="color:#ffb454">demo</code>，或 <code style="color:#ffb454">mode paging</code> / <code style="color:#ffb454">mode base</code>。</div></div>
+  <div class="btns">
+    <button class="q" data-cmd="demo">▶ 一键演示</button>
+    <button class="q" data-cmd="mode base">基址+界限</button>
+    <button class="q" data-cmd="mode paging">分页</button>
+    <button class="q" data-cmd="reset">重置</button>
+  </div>
+  <div class="console">
+    <div class="log" id="trans-log"></div>
+    <div class="cmdline"><span class="prompt">trans&gt;</span><input class="inp" id="trans-inp" autocomplete="off" placeholder="基址模式: base 32768 / bound 16384 / va 100   ·   分页: pagesize 1024 / asize 16384 / va 4200"></div>
+  </div>
+  <div class="help">
+    <b>基址+界限</b>：<code>base &lt;n&gt;</code> · <code>bound &lt;n&gt;</code> · <code>va &lt;n&gt;</code>（物理=虚拟+基址，越界则异常）。<br>
+    <b>分页</b>：<code>pagesize &lt;n&gt;</code> · <code>asize &lt;地址空间字节&gt;</code> · <code>map &lt;vpn&gt; &lt;pfn&gt;</code>（手动映射）· <code>va &lt;n&gt;</code>。未映射页会触发缺页/段错误。
+  </div>
+</div>
+
+<!-- ===================== 内存分配 ===================== -->
+<div class="wrap panel" id="p-alloc">
+  <div class="viz" id="alloc-viz"><div class="dim" style="color:#8aa0bf">敲 <code style="color:#ffb454">demo</code>，或 <code style="color:#ffb454">alloc 20</code> / <code style="color:#ffb454">free 0</code>。</div></div>
+  <div class="btns">
+    <button class="q" data-cmd="demo">▶ 一键演示</button>
+    <button class="q" data-cmd="policy first">首次匹配</button>
+    <button class="q" data-cmd="policy best">最优匹配</button>
+    <button class="q" data-cmd="policy worst">最差匹配</button>
+    <button class="q" data-cmd="reset">重置堆</button>
+  </div>
+  <div class="console">
+    <div class="log" id="alloc-log"></div>
+    <div class="cmdline"><span class="prompt">heap&gt;</span><input class="inp" id="alloc-inp" autocomplete="off" placeholder="如: alloc 20   |   free 0   |   policy best   |   reset 100"></div>
+  </div>
+  <div class="help">
+    命令：<code>alloc &lt;大小&gt;</code> 分配（返回地址）· <code>free &lt;地址&gt;</code> 释放（自动合并相邻空闲块）·
+    <code>policy first|best|worst</code> 选择策略 · <code>reset [堆大小]</code>（默认100）· <code>demo</code>。
+    斜纹块=空闲，实色块=已分配（标注地址/大小）。
+  </div>
+</div>
+
+<script>
+/* ===================== 通用 ===================== */
+const COLORS=['#4aa3ff','#37c98a','#ffb454','#b48cff','#ff6b9d','#46d7d7','#f4d35e','#9aa7ff'];
+const $=id=>document.getElementById(id);
+function logTo(id,msg,cls){const l=$(id);const s=document.createElement('div');if(cls)s.className=cls;s.textContent=msg;l.appendChild(s);l.scrollTop=l.scrollHeight;}
+function echoCmd(id,cmd){logTo(id,'$ '+cmd,'cmd');}
+function clearChildren(el){while(el.firstChild)el.removeChild(el.firstChild);}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
+  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(x=>x.classList.remove('active'));
+  t.classList.add('active');$('p-'+t.dataset.t).classList.add('active');
+});
+
+/* ===================== ① 进程调度 ===================== */
+const SCH={jobs:[],algo:'FIFO',q:1};
+function schReset(){SCH.jobs=[];SCH.algo='FIFO';SCH.q=1;clearChildren($('sched-viz'));
+  $('sched-viz').innerHTML='<div style="color:#8aa0bf">已重置。用 add 添加任务。</div>';}
+function schList(){if(!SCH.jobs.length){logTo('sched-log','(无任务)','dim');return;}
+  SCH.jobs.forEach(j=>logTo('sched-log',`  ${j.name}: 到达=${j.arrival} 运行=${j.run}`,'dim'));}
+function schSim(){
+  const jobs=SCH.jobs,algo=SCH.algo,q=SCH.q,n=jobs.length;
+  const rem=jobs.map(j=>j.run),first=Array(n).fill(-1),comp=Array(n).fill(-1);
+  let done=0,t=0,cur=-1,slice=0;const tl=[],rrq=[],inq=Array(n).fill(false);
+  const limit=jobs.reduce((a,j)=>a+j.run,0)+Math.max(0,...jobs.map(j=>j.arrival))+5;
+  while(done<n&&t<limit){
+    if(algo==='RR'){for(let i=0;i<n;i++)if(jobs[i].arrival===t&&!inq[i]&&rem[i]>0){rrq.push(i);inq[i]=true;}}
+    if(algo==='RR'){
+      if(cur===-1||slice===0||rem[cur]===0){
+        if(cur!==-1&&rem[cur]>0)rrq.push(cur);cur=-1;
+        while(rrq.length){const c=rrq.shift();if(rem[c]>0){cur=c;break;}}slice=q;
+      }
+    }else{
+      const arr=[];for(let i=0;i<n;i++)if(jobs[i].arrival<=t&&rem[i]>0)arr.push(i);
+      if(algo==='FIFO'){if(cur===-1||rem[cur]===0){arr.sort((a,b)=>jobs[a].arrival-jobs[b].arrival||a-b);cur=arr[0]??-1;}}
+      else if(algo==='SJF'){if(cur===-1||rem[cur]===0){arr.sort((a,b)=>jobs[a].run-jobs[b].run||jobs[a].arrival-jobs[b].arrival||a-b);cur=arr[0]??-1;}}
+      else if(algo==='STCF'){arr.sort((a,b)=>rem[a]-rem[b]||jobs[a].arrival-jobs[b].arrival||a-b);cur=arr[0]??-1;}
+    }
+    if(cur===-1||rem[cur]===0){tl.push(-1);t++;continue;}
+    if(first[cur]===-1)first[cur]=t;
+    tl.push(cur);rem[cur]--;if(algo==='RR')slice--;t++;
+    if(rem[cur]===0){comp[cur]=t;done++;if(algo!=='RR')cur=-1;}
+  }
+  const segs=[];for(let i=0;i<tl.length;i++){const last=segs[segs.length-1];
+    if(last&&last.job===tl[i])last.dur++;else segs.push({job:tl[i],start:i,dur:1});}
+  const metrics=jobs.map((j,i)=>({name:j.name,arrival:j.arrival,run:j.run,first:first[i],comp:comp[i],
+    turn:comp[i]-j.arrival,resp:first[i]-j.arrival}));
+  return {segs,metrics,total:tl.length};
+}
+async function schRun(){
+  if(!SCH.jobs.length){logTo('sched-log','请先 add 任务','err');return;}
+  const{segs,metrics,total}=schSim();
+  const viz=$('sched-viz');clearChildren(viz);
+  const scale=Math.max(26,Math.min(70,720/Math.max(total,1)));
+  const title=document.createElement('div');title.style.cssText='color:#8aa0bf;font-size:13px;margin-bottom:8px';
+  title.innerHTML=`算法 <b style="color:#e7eef9">${SCH.algo}</b>${SCH.algo==='RR'?` (时间片=${SCH.q})`:''} · 总时长 ${total}`;
+  viz.appendChild(title);
+  const bar=document.createElement('div');bar.className='gbar';viz.appendChild(bar);
+  const axis=document.createElement('div');axis.className='axis';viz.appendChild(axis);
+  const segEls=[];
+  segs.forEach(s=>{const d=document.createElement('div');d.className='gseg';
+    const idle=s.job===-1;d.style.background=idle?'#1a2740':COLORS[s.job%COLORS.length];
+    d.dataset.full=s.dur*scale;d.textContent=idle?'':SCH.jobs[s.job].name;
+    if(idle){d.style.color='#5b6f8e';d.textContent='空闲';}bar.appendChild(d);segEls.push(d);});
+  // 动画：逐段生长
+  let delay=0;for(const d of segEls){await sleep(60);d.style.width=d.dataset.full+'px';await sleep(parseInt(d.dataset.full)*4);}
+  // 坐标轴刻度
+  for(let i=0;i<=total;i++){const m=document.createElement('div');m.style.width=scale+'px';
+    m.style.textAlign='left';m.textContent=(i%Math.ceil(total/12+1)===0)?i:'';axis.appendChild(m);}
+  // 指标表
+  const tbl=document.createElement('table');
+  tbl.innerHTML='<tr><th>任务</th><th>到达</th><th>运行</th><th>首次运行</th><th>完成</th><th>周转时间</th><th>响应时间</th></tr>'+
+    metrics.map(m=>`<tr><td><span class="dot" style="background:${COLORS[SCH.jobs.indexOf(SCH.jobs.find(j=>j.name===m.name))%COLORS.length]}"></span>${m.name}</td>
+      <td>${m.arrival}</td><td>${m.run}</td><td>${m.first}</td><td>${m.comp}</td>
+      <td style="color:#ffb454;font-weight:700">${m.turn}</td><td style="color:#37c98a;font-weight:700">${m.resp}</td></tr>`).join('');
+  const avgT=(metrics.reduce((a,m)=>a+m.turn,0)/metrics.length).toFixed(1);
+  const avgR=(metrics.reduce((a,m)=>a+m.resp,0)/metrics.length).toFixed(1);
+  tbl.innerHTML+=`<tr><td colspan="5" style="text-align:right;color:#8aa0bf">平均</td>
+     <td style="color:#ffb454;font-weight:800">${avgT}</td><td style="color:#37c98a;font-weight:800">${avgR}</td></tr>`;
+  viz.appendChild(tbl);
+  logTo('sched-log',`运行完成：平均周转 ${avgT}，平均响应 ${avgR}`,'ok');
+}
+function schCmd(line){
+  const a=line.trim().split(/\s+/);const c=a[0].toLowerCase();
+  if(c==='add'){if(a.length<4){logTo('sched-log','用法: add 名 到达 运行','err');return;}
+    SCH.jobs.push({name:a[1],arrival:+a[2],run:+a[3]});logTo('sched-log',`已加 ${a[1]} (到达${a[2]},运行${a[3]})`,'ok');}
+  else if(c==='algo'){const v=(a[1]||'').toUpperCase();if(['FIFO','SJF','STCF','RR'].includes(v)){SCH.algo=v;logTo('sched-log','算法='+v,'ok');}else logTo('sched-log','未知算法','err');}
+  else if(c==='quantum'){SCH.q=Math.max(1,+a[1]||1);logTo('sched-log','时间片='+SCH.q,'ok');}
+  else if(c==='run'){schRun();}
+  else if(c==='list'){schList();}
+  else if(c==='reset'){schReset();logTo('sched-log','已重置','ok');}
+  else if(c==='demo'){schReset();SCH.jobs=[{name:'A',arrival:0,run:8},{name:'B',arrival:0,run:4},{name:'C',arrival:0,run:2}];
+    SCH.algo='STCF';logTo('sched-log','载入示例 A(0,8) B(0,4) C(0,2)，算法 STCF。试试切换 RR/FIFO 对比！','ok');schRun();}
+  else logTo('sched-log','未知命令: '+c,'err');
+}
+
+/* ===================== ② 页替换 ===================== */
+const PG={refs:[0,1,2,0,1,3,0,3,1,2,1],size:3,algo:'LRU'};
+function pgSim(){
+  const{refs,size,algo}=PG;let cache=[],clock=[],hand=0,hits=0;const steps=[];
+  for(let i=0;i<refs.length;i++){const p=refs[i];let hit=false,ev=null;
+    if(algo==='CLOCK'){const idx=clock.findIndex(e=>e.page===p);
+      if(idx>=0){hit=true;clock[idx].use=1;}
+      else{if(clock.length<size)clock.push({page:p,use:1});
+        else{while(clock[hand].use===1){clock[hand].use=0;hand=(hand+1)%clock.length;}
+          ev=clock[hand].page;clock[hand]={page:p,use:1};hand=(hand+1)%clock.length;}}
+      steps.push({ref:p,hit,ev,cache:clock.map(e=>({t:e.page,use:e.use})),hand});
+    }else{const idx=cache.indexOf(p);
+      if(idx>=0){hit=true;if(algo==='LRU'){cache.splice(idx,1);cache.push(p);}}
+      else{if(cache.length<size)cache.push(p);
+        else{if(algo==='FIFO'||algo==='LRU'){ev=cache.shift();cache.push(p);}
+          else if(algo==='OPT'){let victim=cache[0],far=-1;
+            for(const c of cache){let nxt=refs.indexOf(c,i+1);if(nxt===-1){victim=c;break;}if(nxt>far){far=nxt;victim=c;}}
+            ev=victim;cache.splice(cache.indexOf(victim),1);cache.push(p);}}}
+      steps.push({ref:p,hit,ev,cache:cache.map(t=>({t,use:null})),hand:-1});}
+    if(hit)hits++;}
+  return{steps,hits,total:refs.length};
+}
+async function pgRun(){
+  const{steps,hits,total}=pgSim();const viz=$('page-viz');clearChildren(viz);
+  const head=document.createElement('div');head.style.cssText='color:#8aa0bf;font-size:13px;margin-bottom:6px';
+  head.innerHTML=`算法 <b style="color:#e7eef9">${PG.algo}</b> · 缓存 ${PG.size} · 序列 [${PG.refs.join(' ')}]`;viz.appendChild(head);
+  const refRow=document.createElement('div');refRow.style.cssText='font-family:monospace;margin:4px 0 10px;color:#8aa0bf';viz.appendChild(refRow);
+  const stage=document.createElement('div');stage.style.cssText='min-height:64px';viz.appendChild(stage);
+  const stat=document.createElement('div');stat.style.cssText='margin-top:10px;font-size:13px';viz.appendChild(stat);
+  let h=0;
+  for(let i=0;i<steps.length;i++){const s=steps[i];
+    refRow.innerHTML=PG.refs.map((r,j)=>j===i?`<b style="color:#4aa3ff">[${r}]</b>`:`<span style="color:#46577a">${r}</span>`).join(' ');
+    clearChildren(stage);
+    const lbl=document.createElement('span');lbl.innerHTML=`访问 <b style="color:#e7eef9">${s.ref}</b> &nbsp;`+
+      (s.hit?'<span class="badge hit">命中 HIT</span>':'<span class="badge miss">未命中 MISS</span>')+
+      (s.ev!=null?` <span class="pill">踢出 ${s.ev}</span>`:'');
+    stage.appendChild(lbl);stage.appendChild(document.createElement('br'));
+    s.cache.forEach((e,k)=>{const d=document.createElement('span');d.className='slot';
+      d.textContent=e.t+(e.use===1?'*':'');
+      if(e.t===s.ref&&s.hit)d.classList.add('in');
+      if(e.t===s.ref&&!s.hit)d.classList.add('in');
+      if(PG.algo==='CLOCK'&&k===s.hand)d.classList.add('hand');
+      stage.appendChild(d);requestAnimationFrame(()=>d.classList.add('show'));});
+    if(s.hit)h++;stat.innerHTML=`命中 ${h} / ${i+1}`;
+    await sleep(720);
+  }
+  const rate=(hits/total*100).toFixed(1);
+  stat.innerHTML=`<b>命中率 ${rate}%</b> （命中 ${hits} / 共 ${total}）`;
+  logTo('page-log',`${PG.algo}: 命中率 ${rate}% (${hits}/${total})`,'ok');
+}
+function pgCmd(line){const a=line.trim().split(/\s+/);const c=a[0].toLowerCase();
+  if(c==='refs'){const r=a.slice(1).map(Number).filter(x=>!isNaN(x));if(!r.length){logTo('page-log','用法: refs 0 1 2 ...','err');return;}PG.refs=r;logTo('page-log','序列='+r.join(' '),'ok');}
+  else if(c==='cache'){PG.size=Math.max(1,+a[1]||1);logTo('page-log','缓存大小='+PG.size,'ok');}
+  else if(c==='algo'){const v=(a[1]||'').toUpperCase();if(['FIFO','LRU','OPT','CLOCK'].includes(v)){PG.algo=v;logTo('page-log','算法='+v,'ok');}else logTo('page-log','未知算法','err');}
+  else if(c==='run'){pgRun();}
+  else if(c==='reset'){PG.refs=[0,1,2,0,1,3,0,3,1,2,1];PG.size=3;PG.algo='LRU';logTo('page-log','已重置','ok');}
+  else if(c==='demo'){PG.refs=[0,1,2,0,1,3,0,3,1,2,1];PG.size=3;PG.algo='LRU';logTo('page-log','示例序列+LRU。试试换 OPT/FIFO/CLOCK 对比命中率！','ok');pgRun();}
+  else logTo('page-log','未知命令: '+c,'err');
+}
+
+/* ===================== ③ 地址转换 ===================== */
+const TR={mode:'base',base:32768,bound:16384,pagesize:1024,asize:16384,map:{}};
+function trBase(va){const viz=$('trans-viz');clearChildren(viz);
+  const ok=va>=0&&va<TR.bound;const pa=TR.base+va;
+  viz.innerHTML=`<div style="color:#8aa0bf;margin-bottom:8px">模式：<b style="color:#e7eef9">基址+界限（动态重定位）</b></div>
+   <div class="stepbox">
+     <div><span class="k">虚拟地址 VA =</span> <span class="v">${va}</span></div>
+     <div><span class="k">界限检查：</span> VA ${ok?'<':'≥'} 界限 ${TR.bound} → ${ok?'<span class="badge hit">合法</span>':'<span class="badge miss">越界！触发异常</span>'}</div>
+     ${ok?`<div><span class="k">物理地址 PA =</span> VA + 基址 = ${va} + ${TR.base} = <span class="v" style="color:#37c98a">${pa}</span></div>`:''}
+   </div>
+   <div style="margin-top:10px;font-size:12px;color:#8aa0bf">基址=${TR.base}，界限=${TR.bound}（用 base/bound 修改）</div>`;
+  logTo('trans-log',ok?`VA ${va} → PA ${pa}`:`VA ${va} 越界(界限${TR.bound})`,ok?'ok':'err');
+}
+function trPaging(va){const viz=$('trans-viz');clearChildren(viz);
+  const PS=TR.pagesize,offBits=Math.log2(PS),vpn=Math.floor(va/PS),off=va%PS;
+  const numPages=Math.ceil(TR.asize/PS);
+  // 自动补一个映射（若未手动指定）
+  if(!(vpn in TR.map)) TR.map[vpn]= (vpn<numPages)? ((vpn*7+3)%16) : -1;
+  const pfn=TR.map[vpn];const valid=vpn<numPages&&pfn>=0;
+  const pa=valid?pfn*PS+off:null;
+  const vbits=va.toString(2).padStart(Math.log2(TR.asize),'0');
+  const split=vbits.length-offBits;
+  viz.innerHTML=`<div style="color:#8aa0bf;margin-bottom:8px">模式：<b style="color:#e7eef9">分页</b>（页大小 ${PS}，地址空间 ${TR.asize}）</div>
+   <div class="bits">VA=${va} = <span class="bvpn">${vbits.slice(0,split)||'0'}</span><span class="boff">${vbits.slice(split)}</span></div>
+   <div style="font-size:12px;color:#8aa0bf;margin:2px 0 10px"><span class="bvpn">■ VPN</span> &nbsp; <span class="boff">■ 偏移</span></div>
+   <div class="stepbox">
+     <div><span class="k">VPN =</span> ⌊${va} / ${PS}⌋ = <span class="v bvpn">${vpn}</span> &nbsp;&nbsp; <span class="k">偏移 =</span> ${va} mod ${PS} = <span class="v boff">${off}</span></div>
+     <div><span class="k">查页表：</span> VPN ${vpn} → ${valid?`PFN <span class="v">${pfn}</span> <span class="badge hit">有效</span>`:'<span class="badge miss">未映射 → 缺页/段错误</span>'}</div>
+     ${valid?`<div><span class="k">物理地址 PA =</span> PFN×页大小 + 偏移 = ${pfn}×${PS} + ${off} = <span class="v" style="color:#37c98a">${pa}</span></div>`:''}
+   </div>
+   <div style="margin-top:10px;font-size:12px;color:#8aa0bf">提示：偏移不翻译，只替换 VPN→PFN。用 <span style="color:#ffb454">map ${vpn} 9</span> 可手动指定映射。</div>`;
+  logTo('trans-log',valid?`VA ${va} → VPN ${vpn}/偏移 ${off} → PA ${pa}`:`VA ${va} 未映射`,valid?'ok':'err');
+}
+function trCmd(line){const a=line.trim().split(/\s+/);const c=a[0].toLowerCase();
+  if(c==='mode'){if(a[1]==='base'||a[1]==='paging'){TR.mode=a[1];logTo('trans-log','模式='+a[1],'ok');
+    $('trans-viz').innerHTML=`<div style="color:#8aa0bf">已切到 <b style="color:#e7eef9">${a[1]==='base'?'基址+界限':'分页'}</b> 模式，输入 <span style="color:#ffb454">va &lt;数&gt;</span> 转换。</div>`;}else logTo('trans-log','mode base|paging','err');}
+  else if(c==='base'){TR.base=+a[1]||0;logTo('trans-log','基址='+TR.base,'ok');}
+  else if(c==='bound'){TR.bound=+a[1]||0;logTo('trans-log','界限='+TR.bound,'ok');}
+  else if(c==='pagesize'){TR.pagesize=+a[1]||1024;logTo('trans-log','页大小='+TR.pagesize,'ok');}
+  else if(c==='asize'){TR.asize=+a[1]||16384;logTo('trans-log','地址空间='+TR.asize,'ok');}
+  else if(c==='map'){TR.map[+a[1]]=+a[2];logTo('trans-log',`映射 VPN ${a[1]} → PFN ${a[2]}`,'ok');}
+  else if(c==='va'){const va=+a[1];if(isNaN(va)){logTo('trans-log','用法: va <数>','err');return;}
+    TR.mode==='base'?trBase(va):trPaging(va);}
+  else if(c==='reset'){TR.map={};logTo('trans-log','已重置映射','ok');}
+  else if(c==='demo'){TR.mode='paging';TR.pagesize=1024;TR.asize=16384;TR.map={};logTo('trans-log','分页示例：页1024、地址空间16384，转换 VA=4200','ok');trPaging(4200);}
+  else logTo('trans-log','未知命令: '+c,'err');
+}
+
+/* ===================== ④ 内存分配 ===================== */
+const HP={size:100,free:[{start:0,size:100}],alloc:{},policy:'first',seq:0};
+function hpReset(sz){HP.size=sz||100;HP.free=[{start:0,size:HP.size}];HP.alloc={};HP.seq=0;hpDraw('');}
+function hpDraw(note){const viz=$('alloc-viz');clearChildren(viz);
+  const head=document.createElement('div');head.style.cssText='color:#8aa0bf;font-size:13px;margin-bottom:8px';
+  head.innerHTML=`堆大小 ${HP.size} · 策略 <b style="color:#e7eef9">${({first:'首次匹配',best:'最优匹配',worst:'最差匹配'})[HP.policy]}</b>`+(note?` · <span style="color:#ffb454">${note}</span>`:'');
+  viz.appendChild(head);
+  // 组装段
+  const segs=[];Object.entries(HP.alloc).forEach(([addr,o])=>segs.push({start:+addr,size:o.size,free:false,id:o.id}));
+  HP.free.forEach(b=>segs.push({start:b.start,size:b.size,free:true}));
+  segs.sort((a,b)=>a.start-b.start);
+  const bar=document.createElement('div');bar.className='heap';viz.appendChild(bar);
+  segs.forEach(s=>{const d=document.createElement('div');d.className='hblk'+(s.free?' hfree':'');
+    d.style.width=(s.size/HP.size*100)+'%';
+    if(!s.free)d.style.background=COLORS[s.id%COLORS.length];
+    d.innerHTML=s.free?`空闲<br>@${s.start}·${s.size}`:`@${s.start}<br>${s.size}`;bar.appendChild(d);});
+  // 标尺
+  const ax=document.createElement('div');ax.className='axis';ax.style.marginTop='3px';
+  ax.innerHTML=`<span>0</span><span style="margin-left:auto">${HP.size}</span>`;viz.appendChild(ax);
+  // 空闲列表
+  const fl=document.createElement('div');fl.style.cssText='margin-top:12px;font-family:monospace;font-size:13px;color:#8aa0bf';
+  fl.innerHTML='<b style="color:#e7eef9">空闲列表：</b> '+(HP.free.length?HP.free.map(b=>`[起${b.start}, 长${b.size}]`).join(' → '):'(空)');
+  viz.appendChild(fl);
+  const al=document.createElement('div');al.style.cssText='margin-top:6px;font-family:monospace;font-size:13px;color:#8aa0bf';
+  const ks=Object.keys(HP.alloc);al.innerHTML='<b style="color:#e7eef9">已分配：</b> '+(ks.length?ks.map(k=>`@${k}(${HP.alloc[k].size})`).join('  '):'(无)');
+  viz.appendChild(al);
+}
+function hpAlloc(size){const cand=HP.free.filter(b=>b.size>=size);
+  if(!cand.length){logTo('alloc-log',`alloc ${size} 失败：无足够空闲块`,'err');hpDraw('分配失败');return;}
+  let blk;if(HP.policy==='first')blk=cand.sort((a,b)=>a.start-b.start)[0];
+  else if(HP.policy==='best')blk=cand.sort((a,b)=>a.size-b.size||a.start-b.start)[0];
+  else blk=cand.sort((a,b)=>b.size-a.size||a.start-b.start)[0];
+  const addr=blk.start;
+  if(blk.size===size)HP.free=HP.free.filter(b=>b!==blk);
+  else{blk.start+=size;blk.size-=size;}
+  HP.alloc[addr]={size,id:HP.seq++};
+  logTo('alloc-log',`alloc(${size}) → 地址 ${addr}（${({first:'首次',best:'最优',worst:'最差'})[HP.policy]}匹配，必要时分割）`,'ok');
+  hpDraw(`分配 ${size} → @${addr}`);
+}
+function hpFree(addr){if(!(addr in HP.alloc)){logTo('alloc-log',`free ${addr} 失败：该地址未分配`,'err');return;}
+  const size=HP.alloc[addr].size;delete HP.alloc[addr];HP.free.push({start:addr,size});
+  HP.free.sort((a,b)=>a.start-b.start);const m=[];let merged=0;
+  for(const b of HP.free){const last=m[m.length-1];
+    if(last&&last.start+last.size===b.start){last.size+=b.size;merged++;}else m.push({...b});}
+  HP.free=m;
+  logTo('alloc-log',`free(${addr}) 释放 ${size}${merged?`，合并了 ${merged} 个相邻空闲块`:''}`,'ok');
+  hpDraw(`释放 @${addr}`+(merged?'（已合并相邻空闲块）':''));
+}
+function hpCmd(line){const a=line.trim().split(/\s+/);const c=a[0].toLowerCase();
+  if(c==='alloc'){const s=+a[1];if(!s||s<1){logTo('alloc-log','用法: alloc <大小>','err');return;}hpAlloc(s);}
+  else if(c==='free'){const ad=+a[1];if(isNaN(ad)){logTo('alloc-log','用法: free <地址>','err');return;}hpFree(ad);}
+  else if(c==='policy'){if(['first','best','worst'].includes(a[1])){HP.policy=a[1];logTo('alloc-log','策略='+a[1],'ok');hpDraw('');}else logTo('alloc-log','policy first|best|worst','err');}
+  else if(c==='reset'){hpReset(+a[1]||100);logTo('alloc-log','堆已重置('+HP.size+')','ok');}
+  else if(c==='demo'){hpReset(100);logTo('alloc-log','演示：连续分配并释放中间块，观察外部碎片与合并','ok');
+    (async()=>{hpAlloc(20);await sleep(900);hpAlloc(30);await sleep(900);hpAlloc(10);await sleep(900);
+      hpFree(20);await sleep(1100);logTo('alloc-log','现在 @20 处出现空洞（外部碎片）。再 free 相邻块会自动合并。','dim');})();}
+  else logTo('alloc-log','未知命令: '+c,'err');
+}
+
+/* ===================== 输入绑定 ===================== */
+function bind(inpId,handler){const inp=$(inpId);inp.addEventListener('keydown',e=>{
+  if(e.key==='Enter'){const v=inp.value.trim();if(!v)return;echoCmd(inpId.replace('-inp','-log'),v);handler(v);inp.value='';}});}
+bind('sched-inp',schCmd);bind('page-inp',pgCmd);bind('trans-inp',trCmd);bind('alloc-inp',hpCmd);
+document.querySelectorAll('.q').forEach(b=>b.onclick=()=>{
+  const panel=b.closest('.panel').id.replace('p-','');const cmd=b.dataset.cmd;
+  echoCmd(panel+'-log',cmd);({sched:schCmd,page:pgCmd,trans:trCmd,alloc:hpCmd})[panel](cmd);
+});
+// 初始堆
+hpReset(100);
+logTo('sched-log','就绪。点击「▶ 一键演示」或敲命令开始。','dim');
+logTo('page-log','就绪。点击「▶ 一键演示」或敲命令开始。','dim');
+logTo('trans-log','就绪。点击「▶ 一键演示」或敲命令开始。','dim');
+logTo('alloc-log','就绪。点击「▶ 一键演示」或敲命令开始。','dim');
+</script>
+</body>
+</html>

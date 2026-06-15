@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OSTEP 第二部分 · 并发交互模拟器</title>
+<style>
+  :root{
+    --bg:#0f1623; --card:#1b2538; --ink:#e7eef9; --dim:#8aa0bf; --line:#2a3650;
+    --accent:#4aa3ff; --green:#37c98a; --red:#ff6b6b; --amber:#ffb454; --purple:#b48cff;
+    --mono:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1200px 600px at 70% -10%,#1c2b46 0%,#0f1623 55%);
+       color:var(--ink);font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;}
+  header{padding:18px 22px 6px}
+  h1{font-size:19px;margin:0;font-weight:700}
+  .sub{color:var(--dim);font-size:13px;margin-top:4px}
+  .tabs{display:flex;gap:8px;padding:14px 22px 0;flex-wrap:wrap}
+  .tab{padding:9px 16px;border:1px solid var(--line);border-bottom:none;border-radius:10px 10px 0 0;
+       background:#131c2c;color:var(--dim);cursor:pointer;font-size:14px;font-weight:600;transition:.15s}
+  .tab:hover{color:var(--ink)} .tab.active{background:var(--card);color:var(--ink);box-shadow:inset 0 2px 0 var(--accent)}
+  .wrap{margin:0 22px 22px;border:1px solid var(--line);border-radius:0 12px 12px 12px;background:var(--card);padding:16px}
+  .panel{display:none}.panel.active{display:block}
+  .viz{min-height:280px;background:#111a29;border:1px solid var(--line);border-radius:10px;padding:14px;overflow:auto}
+  .console{margin-top:12px;background:#0c1320;border:1px solid var(--line);border-radius:10px;padding:10px}
+  .log{height:110px;overflow:auto;font-family:var(--mono);font-size:12.5px;line-height:1.55;white-space:pre-wrap}
+  .log .ok{color:var(--green)}.log .err{color:var(--red)}.log .cmd{color:var(--accent)}.log .dim{color:var(--dim)}.log .warn{color:var(--amber)}
+  .cmdline{display:flex;margin-top:8px;gap:8px}
+  .prompt{color:var(--accent);font-family:var(--mono);align-self:center}
+  input.inp{flex:1;background:#0c1320;border:1px solid var(--line);border-radius:8px;color:var(--ink);
+            font-family:var(--mono);font-size:13px;padding:9px 10px;outline:none}
+  input.inp:focus{border-color:var(--accent)}
+  .btns{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+  button.q{background:#1d2a40;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 12px;font-size:12.5px;cursor:pointer;transition:.15s}
+  button.q:hover{border-color:var(--accent);background:#243450}
+  .help{color:var(--dim);font-size:12.5px;margin-top:10px;line-height:1.7}
+  .help code{background:#0c1320;border:1px solid var(--line);border-radius:5px;padding:1px 6px;color:var(--amber);font-family:var(--mono)}
+  .row{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start}
+  .thread{flex:1;min-width:220px;background:#16203a;border:1px solid var(--line);border-radius:10px;padding:12px;transition:.2s}
+  .thread.run{border-color:var(--green);box-shadow:0 0 0 1px var(--green)}
+  .thread h4{margin:0 0 8px;font-size:14px}
+  .reg{font-family:var(--mono);font-size:13px;line-height:1.9}
+  .reg b{color:var(--amber)}
+  .instr{font-family:var(--mono);font-size:12px;margin-top:6px}
+  .instr .cur{background:rgba(74,163,255,.2);border-radius:4px;padding:1px 4px;color:#cfe4ff}
+  .counter{font-family:var(--mono);font-size:15px;text-align:center;padding:14px;background:#0c1320;border:1px solid var(--line);border-radius:10px;min-width:150px}
+  .counter .big{font-size:34px;font-weight:800;color:var(--accent)}
+  .slot{display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:9px;margin:4px;
+        border:1.5px solid var(--line);font-family:var(--mono);font-weight:700;background:#0c1320;transition:.3s}
+  .slot.full{border-color:var(--green);background:rgba(55,201,138,.16);color:var(--green)}
+  .slot.head{box-shadow:0 0 0 2px var(--amber)}
+  .sem{display:inline-block;font-family:var(--mono);font-size:13px;margin-right:18px}
+  .sem b{font-size:18px;color:var(--amber)}
+  table{border-collapse:collapse;font-size:13px;margin-top:8px}
+  th,td{border:1px solid var(--line);padding:5px 10px;text-align:center}
+  th{background:#16203a;color:var(--dim)}
+  .qitem{display:inline-block;background:#1d2a40;border:1px solid var(--line);border-radius:6px;padding:3px 9px;margin:3px;font-family:var(--mono);font-size:12px}
+  .badge{display:inline-block;padding:2px 9px;border-radius:20px;font-size:12px;font-weight:700}
+  .ok2{background:rgba(55,201,138,.18);color:var(--green)} .bad2{background:rgba(255,107,107,.18);color:var(--red)}
+</style>
+</head>
+<body>
+<header>
+  <h1>🔀 OSTEP 第二部分 · 并发交互模拟器</h1>
+  <div class="sub">选模块 → 敲命令 → 看动画。亲手制造竞态、死锁，理解线程交错的可怕。本地运行，无需联网。</div>
+</header>
+
+<div class="tabs">
+  <div class="tab active" data-t="race">① 竞态条件</div>
+  <div class="tab" data-t="lock">② 锁（ticket）</div>
+  <div class="tab" data-t="pc">③ 生产者/消费者</div>
+  <div class="tab" data-t="phil">④ 哲学家就餐（死锁）</div>
+</div>
+
+<!-- ① 竞态条件 -->
+<div class="wrap panel active" id="p-race">
+  <div class="viz" id="race-viz"></div>
+  <div class="btns">
+    <button class="q" data-cmd="demo">▶ 制造丢更新</button>
+    <button class="q" data-cmd="t1">T1 执行一步</button>
+    <button class="q" data-cmd="t2">T2 执行一步</button>
+    <button class="q" data-cmd="seq">顺序执行(正确)</button>
+    <button class="q" data-cmd="reset">重置</button>
+  </div>
+  <div class="console"><div class="log" id="race-log"></div>
+    <div class="cmdline"><span class="prompt">race&gt;</span><input class="inp" id="race-inp" placeholder="t1 / t2 单步, demo 制造丢更新, seq 正确执行, reset [次数]"></div></div>
+  <div class="help">两个线程各把共享 counter 自增若干次。<code>counter++</code> 其实是三条指令 <b>load → add → store</b>。
+    用 <code>t1</code>/<code>t2</code> 手动交错执行，看 <code>demo</code> 如何让一次自增「丢失」。期望值 = 2×次数。</div>
+</div>
+
+<!-- ② 锁 ticket -->
+<div class="wrap panel" id="p-lock">
+  <div class="viz" id="lock-viz"></div>
+  <div class="btns">
+    <button class="q" data-cmd="demo">▶ 一键演示</button>
+    <button class="q" data-cmd="arrive A">A 请求锁</button>
+    <button class="q" data-cmd="arrive B">B 请求锁</button>
+    <button class="q" data-cmd="arrive C">C 请求锁</button>
+    <button class="q" data-cmd="release">释放锁</button>
+    <button class="q" data-cmd="reset">重置</button>
+  </div>
+  <div class="console"><div class="log" id="lock-log"></div>
+    <div class="cmdline"><span class="prompt">lock&gt;</span><input class="inp" id="lock-inp" placeholder="arrive A 请求锁, release 释放, demo, reset"></div></div>
+  <div class="help">ticket 锁：请求者取号 <code>ticket++</code>，叫号 <code>turn</code> 轮到谁谁进。
+    保证 <b>先到先得、不饿死</b>（公平）。观察排队与叫号过程。</div>
+</div>
+
+<!-- ③ 生产者/消费者 -->
+<div class="wrap panel" id="p-pc">
+  <div class="viz" id="pc-viz"></div>
+  <div class="btns">
+    <button class="q" data-cmd="demo">▶ 一键演示</button>
+    <button class="q" data-cmd="produce">生产</button>
+    <button class="q" data-cmd="consume">消费</button>
+    <button class="q" data-cmd="size 5">缓冲区=5</button>
+    <button class="q" data-cmd="reset">重置</button>
+  </div>
+  <div class="console"><div class="log" id="pc-log"></div>
+    <div class="cmdline"><span class="prompt">pc&gt;</span><input class="inp" id="pc-inp" placeholder="produce 生产, consume 消费, size N 设大小, demo, reset"></div></div>
+  <div class="help">有界缓冲区 + 两个信号量：<code>empty</code>(空位，初值=N) 和 <code>full</code>(数据，初值=0)。
+    缓冲区满则生产者阻塞，空则消费者阻塞。观察 empty/full 的增减。</div>
+</div>
+
+<!-- ④ 哲学家就餐 -->
+<div class="wrap panel" id="p-phil">
+  <div class="row">
+    <div class="viz" id="phil-viz" style="flex:0 0 auto"></div>
+    <div style="flex:1;min-width:200px;color:var(--dim);font-size:13px;line-height:1.8" id="phil-status"></div>
+  </div>
+  <div class="btns">
+    <button class="q" data-cmd="deadlock">▶ 制造死锁</button>
+    <button class="q" data-cmd="fix">切换防死锁(破环)</button>
+    <button class="q" data-cmd="step">推进一步</button>
+    <button class="q" data-cmd="reset">重置</button>
+  </div>
+  <div class="console"><div class="log" id="phil-log"></div>
+    <div class="cmdline"><span class="prompt">phil&gt;</span><input class="inp" id="phil-inp" placeholder="deadlock 制造死锁, fix 破环, pickup 0 left, step, reset"></div></div>
+  <div class="help">5 位哲学家围桌，相邻间共 5 把叉。要同时拿到<b>左右两叉</b>才能吃。
+    <code>deadlock</code> 让所有人都先拿左叉 → <b>循环等待死锁</b>；<code>fix</code> 让一人改为先拿右叉 → 破环。</div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+function logTo(id,m,c){const l=$(id);const s=document.createElement('div');if(c)s.className=c;s.textContent=m;l.appendChild(s);l.scrollTop=l.scrollHeight;}
+function echo(id,c){logTo(id,'$ '+c,'cmd');}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
+  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(x=>x.classList.remove('active'));
+  t.classList.add('active');$('p-'+t.dataset.t).classList.add('active');});
+
+/* ===== ① 竞态条件 ===== */
+const RC={counter:0,target:3,busy:false,
+  t:[{id:1,pc:0,eax:0,done:0},{id:2,pc:0,eax:0,done:0}]};
+const INSTR=['load  eax ← counter','add   eax + 1','store counter ← eax'];
+function rcReset(n){RC.counter=0;RC.target=n||3;RC.busy=false;
+  RC.t=[{id:1,pc:0,eax:0,done:0},{id:2,pc:0,eax:0,done:0}];rcDraw();}
+function rcThreadDone(t){return t.done>=RC.target;}
+function rcStep(tid){const t=RC.t[tid-1];
+  if(rcThreadDone(t)){logTo('race-log',`T${tid} 已完成`,'dim');return false;}
+  const pc=t.pc;
+  if(pc===0){t.eax=RC.counter;logTo('race-log',`T${tid}: load  eax←counter (${RC.counter})`,'');}
+  else if(pc===1){t.eax=t.eax+1;logTo('race-log',`T${tid}: add   eax=${t.eax}`,'');}
+  else{RC.counter=t.eax;t.done++;logTo('race-log',`T${tid}: store counter←eax (${t.eax})`,'warn');}
+  t.pc=(pc+1)%3;rcDraw(tid);return true;}
+function rcDraw(active){const v=$('race-viz');
+  const expected=2*RC.target;const finished=rcThreadDone(RC.t[0])&&rcThreadDone(RC.t[1]);
+  v.innerHTML=`<div class="row">
+    ${RC.t.map(t=>`<div class="thread ${active===t.id?'run':''}"><h4>线程 T${t.id} ${rcThreadDone(t)?'<span class="badge ok2">完成</span>':''}</h4>
+      <div class="reg">PC = <b>${t.pc}</b> &nbsp; eax = <b>${t.eax}</b> &nbsp; 已自增 <b>${t.done}/${RC.target}</b></div>
+      <div class="instr">${INSTR.map((s,i)=>`<div class="${i===t.pc&&!rcThreadDone(t)?'cur':''}">${i===t.pc&&!rcThreadDone(t)?'▶ ':'&nbsp;&nbsp;'}${s}</div>`).join('')}</div></div>`).join('')}
+    <div class="counter"><div style="color:#8aa0bf;font-size:12px">共享 counter</div><div class="big">${RC.counter}</div>
+      <div style="color:#8aa0bf;font-size:12px;margin-top:8px">期望 ${expected}</div>
+      ${finished?(RC.counter===expected?'<div class="badge ok2" style="margin-top:6px">正确!</div>':`<div class="badge bad2" style="margin-top:6px">丢失 ${expected-RC.counter} 次更新!</div>`):''}</div>
+  </div>`;}
+async function rcDemo(){if(RC.busy)return;rcReset(1);RC.busy=true;
+  logTo('race-log','制造经典丢更新：T1 读后被切走，T2 完整执行，T1 再写回旧值','warn');
+  const sched=[1,1,2,2,2,1];// T1 load,add → T2 load,add,store → T1 store
+  for(const tid of sched){await sleep(850);rcStep(tid);}
+  RC.busy=false;logTo('race-log','两次自增，结果却是 1（应为 2）——一次更新被覆盖丢失！','err');}
+async function rcSeq(){if(RC.busy)return;rcReset(RC.target);RC.busy=true;
+  logTo('race-log','顺序执行：T1 全部跑完，再跑 T2（无交错）','ok');
+  for(let k=0;k<RC.target*3;k++){await sleep(180);rcStep(1);}
+  for(let k=0;k<RC.target*3;k++){await sleep(180);rcStep(2);}
+  RC.busy=false;logTo('race-log',`结果 ${RC.counter} = 期望 ${2*RC.target}，正确。`,'ok');}
+function rcCmd(line){const a=line.trim().split(/\s+/);const c=a[0].toLowerCase();
+  if(c==='t1')rcStep(1);else if(c==='t2')rcStep(2);
+  else if(c==='demo')rcDemo();else if(c==='seq')rcSeq();
+  else if(c==='reset'){rcReset(+a[1]||3);logTo('race-log','已重置，每线程自增 '+RC.target+' 次','ok');}
+  else logTo('race-log','未知命令','err');}
+
+/* ===== ② ticket 锁 ===== */
+const LK={ticket:0,turn:0,holder:null,wait:[]};
+function lkReset(){LK.ticket=0;LK.turn=0;LK.holder=null;LK.wait=[];lkDraw();}
+function lkArrive(name){const my=LK.ticket++;
+  logTo('lock-log',`${name} 取号 ticket=${my}`,'');
+  if(LK.holder===null&&LK.turn===my){LK.holder={name,my};logTo('lock-log',`${name} 立即获得锁（turn=${LK.turn}）`,'ok');}
+  else{LK.wait.push({name,my});logTo('lock-log',`${name} 等待（持锁中，自旋直到 turn=${my}）`,'warn');}
+  lkDraw();}
+function lkRelease(){if(!LK.holder){logTo('lock-log','当前无人持锁','err');return;}
+  const old=LK.holder.name;LK.turn++;logTo('lock-log',`${old} 释放锁，turn→${LK.turn}`,'');
+  LK.holder=null;
+  const idx=LK.wait.findIndex(w=>w.my===LK.turn);
+  if(idx>=0){LK.holder=LK.wait[idx];LK.wait.splice(idx,1);logTo('lock-log',`轮到 ${LK.holder.name}（ticket=${LK.holder.my}）获得锁`,'ok');}
+  lkDraw();}
+function lkDraw(){$('lock-viz').innerHTML=`
+  <div style="display:flex;gap:30px;flex-wrap:wrap;align-items:center">
+    <div class="counter" style="min-width:110px"><div style="color:#8aa0bf;font-size:12px">下一张号 ticket</div><div class="big">${LK.ticket}</div></div>
+    <div class="counter" style="min-width:110px"><div style="color:#8aa0bf;font-size:12px">叫号 turn</div><div class="big" style="color:var(--amber)">${LK.turn}</div></div>
+    <div style="font-size:14px">持锁者：<b style="color:${LK.holder?'var(--green)':'var(--dim)'}">${LK.holder?LK.holder.name+' (号'+LK.holder.my+')':'无'}</b></div>
+  </div>
+  <div style="margin-top:14px;color:#8aa0bf;font-size:13px">等待队列（按号排队，先到先得）：</div>
+  <div style="margin-top:6px">${LK.wait.length?LK.wait.slice().sort((a,b)=>a.my-b.my).map(w=>`<span class="qitem">${w.name} · 号${w.my}</span>`).join(''):'<span style="color:#46577a">空</span>'}</div>`;}
+async function lkDemo(){lkReset();logTo('lock-log','演示：A、B、C 依次请求锁，再逐个释放，观察 FIFO 公平性','ok');
+  await sleep(600);lkArrive('A');await sleep(900);lkArrive('B');await sleep(900);lkArrive('C');
+  await sleep(1000);lkRelease();await sleep(1000);lkRelease();await sleep(1000);lkRelease();}
+function lkCmd(line){const a=line.trim().split(/\s+/);const c=a[0].toLowerCase();
+  if(c==='arrive'){if(!a[1]){logTo('lock-log','用法 arrive <名>','err');return;}lkArrive(a[1].toUpperCase());}
+  else if(c==='release')lkRelease();else if(c==='demo')lkDemo();
+  else if(c==='reset'){lkReset();logTo('lock-log','已重置','ok');}else logTo('lock-log','未知命令','err');}
+
+/* ===== ③ 生产者/消费者 ===== */
+const PC={n:5,buf:[],count:0,fill:0,use:0,val:0};
+function pcReset(n){PC.n=n||5;PC.buf=Array(PC.n).fill(null);PC.count=0;PC.fill=0;PC.use=0;PC.val=0;pcDraw();}
+function pcProduce(){if(PC.count===PC.n){logTo('pc-log','缓冲区满 → 生产者阻塞（等 empty>0）','warn');pcDraw(true);return;}
+  const v=PC.val++;PC.buf[PC.fill]=v;PC.fill=(PC.fill+1)%PC.n;PC.count++;
+  logTo('pc-log',`生产 ${v} → 放入槽位；empty${PC.n-PC.count} full${PC.count}`,'ok');pcDraw();}
+function pcConsume(){if(PC.count===0){logTo('pc-log','缓冲区空 → 消费者阻塞（等 full>0）','warn');pcDraw(false,true);return;}
+  const v=PC.buf[PC.use];PC.buf[PC.use]=null;PC.use=(PC.use+1)%PC.n;PC.count--;
+  logTo('pc-log',`消费 ${v} ← 取出；empty${PC.n-PC.count} full${PC.count}`,'ok');pcDraw();}
+function pcDraw(prodBlock,consBlock){const empty=PC.n-PC.count,full=PC.count;
+  $('pc-viz').innerHTML=`
+   <div style="margin-bottom:10px"><span class="sem">empty <b>${empty}</b></span><span class="sem">full <b style="color:var(--green)">${full}</b></span>
+     <span class="sem">mutex <b>1</b></span></div>
+   <div>${PC.buf.map((v,i)=>`<span class="slot ${v!==null?'full':''} ${i===PC.use&&full>0?'head':''}">${v!==null?v:'·'}</span>`).join('')}</div>
+   <div style="margin-top:8px;color:#8aa0bf;font-size:12px">▲号槽=下一个被消费 · 共 ${PC.n} 槽，已用 ${full}</div>
+   ${prodBlock?'<div class="badge bad2" style="margin-top:8px">生产者阻塞中</div>':''}
+   ${consBlock?'<div class="badge bad2" style="margin-top:8px">消费者阻塞中</div>':''}`;}
+async function pcDemo(){pcReset(5);logTo('pc-log','演示：连续生产到满（生产者阻塞），再消费腾位','ok');
+  for(let i=0;i<6;i++){await sleep(700);pcProduce();}
+  await sleep(900);pcConsume();await sleep(700);pcConsume();
+  await sleep(700);pcProduce();logTo('pc-log','消费腾出空位后，生产者得以继续','ok');}
+function pcCmd(line){const a=line.trim().split(/\s+/);const c=a[0].toLowerCase();
+  if(c==='produce')pcProduce();else if(c==='consume')pcConsume();
+  else if(c==='size'){pcReset(Math.max(1,+a[1]||5));logTo('pc-log','缓冲区大小='+PC.n,'ok');}
+  else if(c==='demo')pcDemo();else if(c==='reset'){pcReset(PC.n);logTo('pc-log','已重置','ok');}
+  else logTo('pc-log','未知命令','err');}
+
+/* ===== ④ 哲学家就餐 ===== */
+const PH={N:5,forks:[],state:[],fixed:false,busy:false};
+// state: 'think' | 'hungry' | 'left'(持左叉等右) | 'eat'
+function phReset(){PH.forks=Array(PH.N).fill(-1);PH.state=Array(PH.N).fill('think');PH.busy=false;phDraw();}
+function left(p){return p;} function right(p){return (p+1)%PH.N;}
+// 哲学家 p 用左叉 = forks[p], 右叉 = forks[(p+1)%N]
+function phTryPickLeft(p){const f=PH.fixed&&p===PH.N-1?right(p):left(p);
+  if(PH.forks[f]===-1){PH.forks[f]=p;PH.state[p]='left';return true;}return false;}
+function phTryPickRight(p){const f=PH.fixed&&p===PH.N-1?left(p):right(p);
+  if(PH.forks[f]===-1){PH.forks[f]=p;PH.state[p]='eat';return true;}return false;}
+function phPutdown(p){PH.forks[left(p)]=PH.forks[left(p)]===p?-1:PH.forks[left(p)];
+  PH.forks[right(p)]=PH.forks[right(p)]===p?-1:PH.forks[right(p)];PH.state[p]='think';}
+function phDeadlockCheck(){// 全部持左叉且无人能拿右叉
+  return PH.state.every(s=>s==='left');}
+async function phDeadlock(){if(PH.busy)return;phReset();PH.busy=true;
+  logTo('phil-log','所有人同时变饿，都先拿「左叉」……','warn');
+  for(let p=0;p<PH.N;p++){await sleep(550);PH.state[p]='hungry';phTryPickLeft(p);phDraw();
+    logTo('phil-log',`哲学家 ${p} 拿起左叉(叉${PH.fixed&&p===PH.N-1?right(p):left(p)})`,'');}
+  await sleep(600);
+  if(phDeadlockCheck()){logTo('phil-log','★ 死锁！每人持一叉，都在等右叉——循环等待，谁也吃不上。','err');phDraw(true);}
+  else{logTo('phil-log','没有死锁：有人成功拿到第二把叉开始吃（破环生效）','ok');
+    for(let p=0;p<PH.N;p++){if(PH.state[p]==='left'&&phTryPickRight(p)){logTo('phil-log',`哲学家 ${p} 拿到右叉，开始吃！`,'ok');break;}}phDraw();}
+  PH.busy=false;}
+function phStep(){// 让能吃的吃、吃完的放下
+  for(let p=0;p<PH.N;p++){
+    if(PH.state[p]==='left'){if(phTryPickRight(p)){logTo('phil-log',`哲学家 ${p} 拿到右叉，开始吃`,'ok');phDraw();return;}}
+  }
+  for(let p=0;p<PH.N;p++){if(PH.state[p]==='eat'){phPutdown(p);logTo('phil-log',`哲学家 ${p} 吃完，放下两叉`,'');phDraw();return;}}
+  logTo('phil-log','僵局：没有人能推进（若死锁，需重置或破环）','warn');}
+function phDraw(dead){const cx=160,cy=160,Rp=110,Rf=66,sz=300;
+  let svg=`<svg width="${sz}" height="${sz}" viewBox="0 0 ${sz} ${sz}">`;
+  // forks (between philosophers)
+  for(let i=0;i<PH.N;i++){const ang=(-90+ (i+0.5)*360/PH.N)*Math.PI/180;
+    const x=cx+Rf*Math.cos(ang),y=cy+Rf*Math.sin(ang);const owner=PH.forks[i];
+    const col=owner>=0?'#ffb454':'#46577a';
+    svg+=`<g><rect x="${x-4}" y="${y-12}" width="8" height="24" rx="3" fill="${col}" transform="rotate(${(-90+(i+0.5)*360/PH.N)} ${x} ${y})"/>
+      <text x="${x}" y="${y+26}" fill="#8aa0bf" font-size="10" text-anchor="middle">叉${i}${owner>=0?'→P'+owner:''}</text></g>`;}
+  // philosophers
+  const colors={think:'#46577a',hungry:'#ffb454',left:'#ff6b6b',eat:'#37c98a'};
+  const labels={think:'思考',hungry:'饿',left:'持左叉等右',eat:'进餐'};
+  for(let i=0;i<PH.N;i++){const ang=(-90+i*360/PH.N)*Math.PI/180;
+    const x=cx+Rp*Math.cos(ang),y=cy+Rp*Math.sin(ang);
+    svg+=`<circle cx="${x}" cy="${y}" r="26" fill="${colors[PH.state[i]]}" stroke="${dead&&PH.state[i]==='left'?'#ff6b6b':'#0c1320'}" stroke-width="${dead&&PH.state[i]==='left'?3:2}"/>
+      <text x="${x}" y="${y+5}" fill="#0b1220" font-size="15" font-weight="800" text-anchor="middle">P${i}</text>
+      <text x="${x}" y="${y+(y<cy?-34:42)}" fill="#cfe0f5" font-size="10" text-anchor="middle">${labels[PH.state[i]]}</text>`;}
+  if(dead)svg+=`<text x="${cx}" y="${cy+4}" fill="#ff6b6b" font-size="15" font-weight="800" text-anchor="middle">死锁!</text>`;
+  svg+=`</svg>`;$('phil-viz').innerHTML=svg;
+  $('phil-status').innerHTML=`<b style="color:#e7eef9">状态：</b>${PH.fixed?'<span class="badge ok2">破环已开启（P'+(PH.N-1)+' 先拿右叉）</span>':'<span class="badge bad2">破环关闭（都先拿左叉→会死锁）</span>'}
+   <div style="margin-top:10px">图例：<span style="color:#46577a">●思考</span> <span style="color:#ffb454">●饿</span> <span style="color:#ff6b6b">●持左叉等右</span> <span style="color:#37c98a">●进餐</span></div>
+   <div style="margin-top:10px">叉子被谁持有标注在叉旁。<b>死锁四条件</b>之一「循环等待」在这里现形：每人持一叉、都等下一人手里的叉。</div>`;}
+function phCmd(line){const a=line.trim().split(/\s+/);const c=a[0].toLowerCase();
+  if(c==='deadlock')phDeadlock();
+  else if(c==='fix'){PH.fixed=!PH.fixed;phReset();logTo('phil-log','破环 '+(PH.fixed?'开启：最后一位哲学家改为先拿右叉':'关闭'),'ok');}
+  else if(c==='step')phStep();
+  else if(c==='pickup'){const p=+a[1];if(isNaN(p)){logTo('phil-log','用法 pickup <编号> left|right','err');return;}
+    const ok=(a[2]==='right')?phTryPickRight(p):phTryPickLeft(p);
+    logTo('phil-log',ok?`哲学家 ${p} 拿起${a[2]==='right'?'右':'左'}叉`:`叉被占用，拿取失败`,ok?'':'warn');phDraw();}
+  else if(c==='putdown'){phPutdown(+a[1]);logTo('phil-log',`哲学家 ${a[1]} 放下叉子`,'');phDraw();}
+  else if(c==='reset'){phReset();logTo('phil-log','已重置','ok');}else logTo('phil-log','未知命令','err');}
+
+/* ===== 绑定 ===== */
+function bind(inpId,h){$(inpId).addEventListener('keydown',e=>{if(e.key==='Enter'){const v=$(inpId).value.trim();if(!v)return;echo(inpId.replace('-inp','-log'),v);h(v);$(inpId).value='';}});}
+bind('race-inp',rcCmd);bind('lock-inp',lkCmd);bind('pc-inp',pcCmd);bind('phil-inp',phCmd);
+document.querySelectorAll('.q').forEach(b=>b.onclick=()=>{const panel=b.closest('.panel').id.replace('p-','');const cmd=b.dataset.cmd;
+  echo(panel+'-log',cmd);({race:rcCmd,lock:lkCmd,pc:pcCmd,phil:phCmd})[panel](cmd);});
+rcReset(3);lkReset();pcReset(5);phReset();
+logTo('race-log','就绪。点「▶ 制造丢更新」看竞态，或 t1/t2 手动交错。','dim');
+logTo('lock-log','就绪。点「▶ 一键演示」或 arrive A 请求锁。','dim');
+logTo('pc-log','就绪。点「▶ 一键演示」或 produce/consume。','dim');
+logTo('phil-log','就绪。点「▶ 制造死锁」，再点「切换防死锁」对比。','dim');
+</script>
+</body>
+</html>
