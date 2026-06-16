@@ -30,24 +30,102 @@
 
 ```mermaid
 flowchart TD
-  C12[1-2 总览：三大主题] --> C3[3 虚拟化比喻]
-  C3 --> C4[4 进程抽象]
-  C4 --> C5[5 进程API fork/exec/wait]
-  C4 --> C6[6 机制：受限直接执行]
-  C5 --> C6
-  C6 --> C7[7 调度策略 FIFO/SJF/STCF/RR]
-  C7 --> C8[8 MLFQ 用历史预测]
-  C7 --> C9[9 比例份额 彩票/步长]
-  C7 --> C10[10 多处理器调度]
-  C8 --> C11[11 CPU虚拟化总结]
-  C9 --> C11
-  C10 --> C11
-  C11 --> C12b[12 内存虚拟化开篇]
-  C12b --> C13[13 地址空间抽象]
-  C13 --> C14[14 内存API → 15 地址转换 ...]
+  classDef intro fill:#475569,stroke:#334155,color:#f8fafc
+  classDef cpu   fill:#2563eb,stroke:#1d4ed8,color:#fff
+  classDef mem   fill:#059669,stroke:#047857,color:#fff
+  classDef conc  fill:#d97706,stroke:#b45309,color:#fff
+  classDef io    fill:#7c3aed,stroke:#6d28d9,color:#fff
+  classDef fs    fill:#db2777,stroke:#be185d,color:#fff
+  classDef dist  fill:#0891b2,stroke:#0e7490,color:#fff
+  classDef summ  fill:#0f172a,stroke:#334155,color:#e2e8f0
+
+  C1["📖 1-2 · OS总览 · 三大主题"]:::intro
+
+  subgraph CPU["⚙️ 第一部分 · CPU 虚拟化   ch3–11"]
+    C3["3 · 虚拟化比喻"]:::cpu
+    C4["4 · 进程 · PCB/状态机"]:::cpu
+    C5["5 · 进程API · fork/exec"]:::cpu
+    C6["6 · 受限直接执行 · 中断/系统调用"]:::cpu
+    C7["7 · 调度 · FIFO/SJF/RR"]:::cpu
+    C8["8 · MLFQ · 多级反馈队列"]:::cpu
+    C9["9 · 比例份额 · 彩票/步长"]:::cpu
+    C10["10 · 多处理器调度"]:::cpu
+    C11["★ 11 · CPU虚拟化总结"]:::summ
+  end
+
+  subgraph MEM["🧠 内存虚拟化   ch13–24"]
+    C13["13 · 地址空间"]:::mem
+    C14["14 · 内存API · malloc/free"]:::mem
+    C15["15 · 地址转换 · base+bounds"]:::mem
+    C16["16 · 分段 · 外部碎片"]:::mem
+    C17["17 · 空闲空间 · 伙伴系统"]:::mem
+    C18["18 · 分页 · VPN→PFN/PTE"]:::mem
+    C19["19 · TLB · 命中/ASID"]:::mem
+    C20["20 · 多级页表 · 反向页表"]:::mem
+    C21["21 · 超越物理内存 · 页错误"]:::mem
+    C22["22 · 页替换 · OPT/LRU/时钟"]:::mem
+    C23["23 · VAX/VMS · COW"]:::mem
+    C24["★ 24 · 内存虚拟化总结"]:::summ
+  end
+
+  subgraph CONC["🔀 第二部分 · 并发   ch26–34"]
+    C26["26 · 并发介绍 · 竞态/临界区"]:::conc
+    C27["27 · 线程API · pthread"]:::conc
+    C28["28 · 锁 · test-and-set/futex"]:::conc
+    C29["29 · 并发数据结构 · 懒惰计数"]:::conc
+    C30["30 · 条件变量 · 生产者消费者"]:::conc
+    C31["31 · 信号量 · 读写锁"]:::conc
+    C32["32 · 并发Bug · 死锁"]:::conc
+    C33["33 · 事件驱动 · epoll"]:::conc
+    C34["★ 34 · 并发总结"]:::summ
+  end
+
+  subgraph IO["💾 第三部分 · IO与磁盘   ch36–38"]
+    C36["36 · IO设备 · 轮询/DMA"]:::io
+    C37["37 · 磁盘 · CHS/寻道"]:::io
+    C38["38 · RAID · 条带/镜像"]:::io
+  end
+
+  subgraph FS["📁 文件系统   ch39–45"]
+    C39["39 · 文件和目录 · open/stat"]:::fs
+    C40["40 · FS实现 · inode/位图"]:::fs
+    C41["41 · FFS · 局部性/柱面组"]:::fs
+    C42["42 · 崩溃一致性 · 日志"]:::fs
+    C43["43 · LFS · 写时追加"]:::fs
+    C44["44 · 数据完整性 · 校验和"]:::fs
+    C45["★ 45 · 持久性总结"]:::summ
+  end
+
+  subgraph DIST["🌐 分布式   ch47–50"]
+    C47["47 · 分布式系统 · 容错"]:::dist
+    C48["48 · NFS · 无状态/幂等"]:::dist
+    C49["49 · AFS · 回调缓存"]:::dist
+    C50["★ 50 · 分布式总结"]:::summ
+  end
+
+  %% ── 主线：必读依赖（实线）──
+  C1  --> C3 --> C4 --> C5 --> C6 --> C7
+  C7  --> C8 & C9 & C10
+  C8  & C9 & C10 --> C11
+  C11 --> C13 --> C14 --> C15 --> C16 --> C17 --> C18 --> C19 --> C20 --> C21 --> C22 --> C23 --> C24
+  C24 --> C26 --> C27 --> C28 --> C29 --> C30 --> C31 --> C32 --> C33 --> C34
+  C34 --> C36 --> C37 --> C38 --> C39 --> C40 --> C41 --> C42 --> C43 --> C44 --> C45
+  C45 --> C47 --> C48 --> C49 --> C50
+
+  %% ── 跨章节概念关联（虚线）──
+  C6  -.->|"上下文切换→刷新TLB"| C19
+  C21 -.->|"缺页→触发磁盘读"| C37
+  C6  -.->|"关中断→早期锁原语"| C28
+
+  style CPU  fill:#dbeafe,stroke:#93c5fd,color:#1e3a5f
+  style MEM  fill:#d1fae5,stroke:#6ee7b7,color:#064e3b
+  style CONC fill:#fffbeb,stroke:#fde68a,color:#451a03
+  style IO   fill:#ede9fe,stroke:#c4b5fd,color:#2e1065
+  style FS   fill:#fce7f3,stroke:#fbcfe8,color:#500724
+  style DIST fill:#ecfeff,stroke:#a5f3fc,color:#083344
 ```
 
-**主线**：虚拟化 CPU（机制 → 策略）→ 总结 → 虚拟化内存（抽象 → 机制 → 策略）。每章笔记顶部的「🔗 承上启下」会写清它在这条链上的位置。
+**全书主线**：三大主题层层递进——**虚拟化**（先虚拟化 CPU：机制→策略；再虚拟化内存：抽象→机制→策略）→ **并发**（竞态根源→同步原语→高级同步→常见问题）→ **持久性**（IO设备→磁盘→文件系统实现→崩溃一致性）→ **分布式**。每章笔记顶部的「🔗 承上启下」标注它在这条链上的位置。
 
 ## 进度索引
 
@@ -108,11 +186,50 @@ flowchart TD
 - [x] [第40章 文件系统实现](第40章_文件系统实现.md)
 - [x] [第41章 局部性和快速文件系统（FFS）](第41章_局部性和快速文件系统.md)
 - [x] [第42章 崩溃一致性：FSCK 和日志](第42章_崩溃一致性-FSCK和日志.md)
-- [x] 第43章 日志结构文件系统（LFS）
-- [x] 第44章 数据完整性和保护
-- [x] 第45章 持久性总结对话
+- [x] [第43章 日志结构文件系统（LFS）](第43章_日志结构文件系统LFS.md)
+- [x] [第44章 数据完整性和保护](第44章_数据完整性和保护.md)
+- [x] [第45章 持久性总结对话](第45章_关于持久的总结对话.md)
+
+📌 **[★ 第三部分总结 · 持久性](★第三部分_持久化_总结.md)**（第 35–45 章贯穿性总结）✅ **第三部分完成**
 
 ### 分布式
-- [x] 第46–50章
+- [x] [第46章 关于分布式的对话](第46章_关于分布式的对话.md)
+- [x] [第47章 分布式系统](第47章_分布式系统.md)
+- [x] [第48章 Sun 网络文件系统（NFS）](第48章_Sun网络文件系统NFS.md)
+- [x] [第49章 Andrew 文件系统（AFS）](第49章_Andrew文件系统AFS.md)
+- [x] [第50章 分布式总结对话](第50章_关于分布式的总结对话.md)
 
 ---
+
+## 笔记深度说明
+
+| 轮次 | 范围 | 内容 |
+|---|---|---|
+| **第一轮** | 第 1–50 章 | 建立基础框架：知识导图、TL;DR、核心概念、正文笔记、术语表、复习自测 |
+| **第二轮（贴近原书扩写）** | 第 2–29 章 | 补入书中完整 C 代码示例、硬件协议表、数字追踪、汇编序列、算法步骤等，笔记量约翻倍 |
+
+第二轮扩写亮点：
+- 进程调度：MLFQ 三实例时间线、Solaris 60队列参数、stride scheduling 完整 Table 9.1、彩票序列 20 步追踪
+- 内存虚拟化：VA=21 完整位运算过程、x86 PTE 位域详细表、TLB 上下文切换 Table 19.1/19.2、4KB 堆完整分配追踪、buddy system 逐步示例
+- 并发：Table 26.4 完整 PC/eax/counter 竞态追踪、pthread 结构体传参完整代码、条件变量完整可运行示例、懒惰计数器性能数字对比、过手锁代码
+
+---
+
+## 配套推荐资源
+
+**公开课**
+- 🌟 [南京大学 蒋炎岩 OS 课](https://jyywiki.cn)（B站搜「蒋炎岩操作系统」）——状态机视角，配套实验质量极高
+- [MIT 6.1810](https://pdos.csail.mit.edu/6.828)——xv6 Labs，动手含金量最高
+
+**动手项目**
+- [ostep-projects](https://github.com/remzi-arpacidusseau/ostep-projects)——配套本书每章编程作业
+- [xv6-riscv](https://github.com/mit-pdos/xv6-riscv)——MIT 教学内核，约 1 万行，可完整阅读
+- [rCore](https://rcore-os.cn)——Rust 实现 OS，中文文档极好
+
+**参考网站**
+- [OSDev Wiki](https://wiki.osdev.org)——硬件细节（中断/分页/APIC）百科全书
+- [csdiy.wiki](https://csdiy.wiki)——顶校 CS 课程自学路线
+
+---
+
+*全书 50 章笔记均已完成 ✅；第 2–29 章已完成贴近原书深度扩写。*
